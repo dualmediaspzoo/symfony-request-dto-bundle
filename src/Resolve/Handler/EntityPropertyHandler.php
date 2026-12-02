@@ -11,7 +11,9 @@ use DualMedia\DtoRequestBundle\Dto\Model\Literal;
 use DualMedia\DtoRequestBundle\Metadata\Enum\BagEnum;
 use DualMedia\DtoRequestBundle\Metadata\Model\Dto;
 use DualMedia\DtoRequestBundle\Metadata\Model\FindBy;
+use DualMedia\DtoRequestBundle\Metadata\Model\NotFound;
 use DualMedia\DtoRequestBundle\Metadata\Model\Property;
+use DualMedia\DtoRequestBundle\Metadata\Model\WithErrorPath;
 use DualMedia\DtoRequestBundle\Metadata\Model\WithObjectProvider;
 use DualMedia\DtoRequestBundle\MetadataUtils;
 use DualMedia\DtoRequestBundle\Provider\DynamicParameterRegistry;
@@ -19,6 +21,7 @@ use DualMedia\DtoRequestBundle\Provider\EntityProviderRegistry;
 use DualMedia\DtoRequestBundle\Provider\Interface\ProviderInterface;
 use DualMedia\DtoRequestBundle\Resolve\BagAccessor;
 use DualMedia\DtoRequestBundle\Resolve\Model\PendingEntityValue;
+use DualMedia\DtoRequestBundle\Resolve\Model\PendingNotFound;
 use DualMedia\DtoRequestBundle\Resolve\Model\PendingValue;
 use DualMedia\DtoRequestBundle\Resolve\PropertyResolver;
 use DualMedia\DtoRequestBundle\Type\TypeInfoUtils;
@@ -83,6 +86,8 @@ class EntityPropertyHandler implements FieldHandlerInterface
         $anyInputVisited = false;
         $hasInputBoundVirtuals = false;
         $missingInputBoundCount = 0;
+        $inputTargets = [];
+        $firstInputPath = null;
 
         foreach ($meta->virtual as $target => $virtualMeta) {
             if ($virtualMeta instanceof Dynamic
@@ -103,6 +108,7 @@ class EntityPropertyHandler implements FieldHandlerInterface
             }
 
             $hasInputBoundVirtuals = true;
+            $inputTargets[$target] = true;
             $resolved = $this->propertyResolver->resolve($virtualMeta, $accessor, $virtualDefaultBag, $prefix);
 
             if (null !== $resolved) {
@@ -134,6 +140,7 @@ class EntityPropertyHandler implements FieldHandlerInterface
             }
 
             $validationPath = Util::buildValidationPath([...$prefix, ...$virtualMeta->getRealPathSegments()]);
+            $firstInputPath ??= $validationPath;
 
             $fields[$target] = new PendingValue(
                 $dto,
@@ -176,9 +183,21 @@ class EntityPropertyHandler implements FieldHandlerInterface
         // NotNull on the property) reports the missing entity.
         // DTOs whose criteria come entirely from Literal/Dynamic virtuals
         // (no input-bound fields at all) load unconditionally.
+        $notFound = null;
+
         if ($hasInputBoundVirtuals && $missingInputBoundCount > 0) {
             $many = $find->many;
             $loader = static fn (): array|null => $many ? [] : null;
+        } elseif (!$find->many
+            && null !== $firstInputPath
+            && null !== ($notFoundMeta = MetadataUtils::single(NotFound::class, $meta->meta))) {
+            // same path rule as ViolationMapper: #[WithErrorPath], else the first input-bound field
+            $errorPath = MetadataUtils::single(WithErrorPath::class, $meta->meta);
+            $notFound = new PendingNotFound(
+                $notFoundMeta,
+                null !== $errorPath ? Util::buildValidationPath([...$prefix, $errorPath->path]) : $firstInputPath,
+                $inputTargets
+            );
         }
 
         $pending[] = new PendingEntityValue(
@@ -186,7 +205,8 @@ class EntityPropertyHandler implements FieldHandlerInterface
             $name,
             $fields,
             $loader,
-            Util::buildValidationPath([...$prefix, ...$meta->getRealPathSegments()])
+            Util::buildValidationPath([...$prefix, ...$meta->getRealPathSegments()]),
+            $notFound
         );
 
         return $anyInputVisited;

@@ -7,6 +7,7 @@ namespace DualMedia\DtoRequestBundle\Resolve;
 use DualMedia\DtoRequestBundle\Dto\AbstractDto;
 use DualMedia\DtoRequestBundle\Metadata\Enum\BagEnum;
 use DualMedia\DtoRequestBundle\Metadata\Model\MainDto;
+use DualMedia\DtoRequestBundle\Metadata\Model\NotFound;
 use DualMedia\DtoRequestBundle\Metadata\Model\ValidateWithGroups;
 use DualMedia\DtoRequestBundle\MetadataUtils;
 use DualMedia\DtoRequestBundle\Provider\Interface\GroupProviderInterface;
@@ -18,6 +19,7 @@ use DualMedia\DtoRequestBundle\Resolve\Model\PendingValue;
 use DualMedia\DtoRequestBundle\Util;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class DtoResolver implements DtoResolverInterface
@@ -145,11 +147,42 @@ class DtoResolver implements DtoResolverInterface
                     $criteria[$target] = $value;
                 }
 
-                if (!$entryViolated) {
-                    $finalValues[$i] = ($entry->load)($criteria);
-                } else {
+                if ($entryViolated) {
                     $violated[$entry->validationPath] = true;
+
+                    continue;
                 }
+
+                $loaded = ($entry->load)($criteria);
+                $notFound = $entry->notFound;
+
+                // null input means "no entity"; only non-null input that matched nothing is an error
+                if (null === $loaded
+                    && null !== $notFound
+                    && !in_array(null, array_intersect_key($criteria, $notFound->inputTargets), true)) {
+                    $message = $notFound->meta->message;
+                    // root DTO, like scalar violations: $notFound->path is already absolute
+                    $dto->addConstraintViolation(new ConstraintViolation(
+                        $message,
+                        $message,
+                        [],
+                        $dto,
+                        $notFound->path,
+                        $criteria,
+                        code: NotFound::NOT_FOUND_ERROR,
+                        cause: $notFound->meta
+                    ));
+                    $violated[$entry->validationPath] = true;
+                    $phase2Failures[] = [
+                        'path' => $notFound->path,
+                        'phase' => -1,
+                        'messages' => [$message],
+                    ];
+
+                    continue;
+                }
+
+                $finalValues[$i] = $loaded;
 
                 continue;
             }

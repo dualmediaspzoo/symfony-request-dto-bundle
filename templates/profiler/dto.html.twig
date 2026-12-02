@@ -98,7 +98,7 @@
                                             {% for f in row.phase2_failures %}
                                                 <tr>
                                                     <td><code>{{ f.path }}</code></td>
-                                                    <td>2 (step {{ f.phase }})</td>
+                                                    <td>2 ({{ f.phase >= 0 ? "step " ~ f.phase : "entity not found" }})</td>
                                                     <td>
                                                         <ul>
                                                             {% for m in f.messages %}<li>{{ m }}</li>{% endfor %}

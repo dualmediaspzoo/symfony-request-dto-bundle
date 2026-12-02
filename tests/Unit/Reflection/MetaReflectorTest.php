@@ -12,6 +12,7 @@ use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy as FindOneByAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\Format as FormatAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\FromKey as FromKeyAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\Limit as LimitAttribute;
+use DualMedia\DtoRequestBundle\Dto\Attribute\NotFound as NotFoundAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\Offset as OffsetAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\OrderBy as OrderByAttribute;
 use DualMedia\DtoRequestBundle\Dto\Attribute\Time as TimeAttribute;
@@ -23,6 +24,7 @@ use DualMedia\DtoRequestBundle\Metadata\Model\FindBy;
 use DualMedia\DtoRequestBundle\Metadata\Model\Format;
 use DualMedia\DtoRequestBundle\Metadata\Model\FromKey;
 use DualMedia\DtoRequestBundle\Metadata\Model\Limit;
+use DualMedia\DtoRequestBundle\Metadata\Model\NotFound;
 use DualMedia\DtoRequestBundle\Metadata\Model\Offset;
 use DualMedia\DtoRequestBundle\Metadata\Model\OrderBy;
 use DualMedia\DtoRequestBundle\Metadata\Model\Time as TimeMeta;
@@ -57,6 +59,20 @@ class MetaReflectorTest extends TestCase
         static::assertCount(1, $result);
         static::assertInstanceOf(FindBy::class, $result[0]);
         static::assertFalse($result[0]->many);
+    }
+
+    public function testNotFoundAttribute(): void
+    {
+        $result = $this->reflector->meta([new NotFoundAttribute()]);
+        static::assertCount(1, $result);
+        static::assertInstanceOf(NotFound::class, $result[0]);
+        static::assertSame(422, $result[0]->statusCode);
+        static::assertSame('Object not found.', $result[0]->message);
+
+        $result = $this->reflector->meta([new NotFoundAttribute(404, 'Gone.')]);
+        static::assertInstanceOf(NotFound::class, $result[0]);
+        static::assertSame(404, $result[0]->statusCode);
+        static::assertSame('Gone.', $result[0]->message);
     }
 
     public function testFormatAttribute(): void

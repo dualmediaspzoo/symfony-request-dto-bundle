@@ -29,6 +29,11 @@ Added new attributes to support the new composition based syntax.
   enum case (`StartOfDay`, `Midday`, `EndOfDay`) or any valid `H:i:s` string; invalid
   strings are rejected at metadata warm-up. Non-breaking: opt-in per property.
 
+* Added `#[NotFound(statusCode, message)]` for `#[FindOneBy]` (defaults: 422, `'Object not found.'`).
+  Non-null input that matches no entity adds a violation on the input field (or `#[WithErrorPath]`) with
+  code `NotFound::NOT_FOUND_ERROR` and the `NotFound` metadata (status code) as its cause. Missing or
+  explicit `null` input adds none. Non-breaking: opt-in per property.
+
 ## 2.x -> 3.0
 
 * Variables being coerced no longer validate constraints from type properties, unless

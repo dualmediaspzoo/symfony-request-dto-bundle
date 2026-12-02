@@ -213,6 +213,71 @@ class AssertedEntityDto extends AbstractDto
 }
 ```
 
+An id that matches no row and an explicit `null` both leave the property `null`.
+`#[NotFound]` reports only the first one, so an optional entity field can still accept `null`:
+
+```php
+use DualMedia\DtoRequestBundle\Dto\AbstractDto;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Field;
+use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy;
+use DualMedia\DtoRequestBundle\Dto\Attribute\NotFound;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
+
+// 'assigneeId' missing  => $assignee null, valid
+// 'assigneeId' => null  => $assignee null, valid, visitedVirtualProperty('assignee', 'id') is true
+// 'assigneeId' => 999   => violation "Assignee not found." on path "assigneeId"
+//                          (or the #[WithErrorPath] path), reported with the other violations
+
+class OptionalAssigneeDto extends AbstractDto
+{
+    #[FindOneBy]
+    #[Field('id', 'assigneeId', new BuiltinType(TypeIdentifier::INT))]
+    #[NotFound(Response::HTTP_UNPROCESSABLE_ENTITY, 'Assignee not found.')] // both optional: 422, 'Object not found.'
+    public User|null $assignee = null;
+}
+```
+
+The bundle does not build the response. The violation carries code `NotFound::NOT_FOUND_ERROR`
+and the `NotFound` metadata as its cause, so an `InvalidEvent` subscriber can pick the status code:
+
+```php
+use DualMedia\DtoRequestBundle\Dto\Event\InvalidEvent;
+use DualMedia\DtoRequestBundle\Metadata\Model\NotFound;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
+
+final class InvalidDtoSubscriber implements EventSubscriberInterface
+{
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            InvalidEvent::class => 'onInvalid',
+        ];
+    }
+
+    public function onInvalid(InvalidEvent $event): void
+    {
+        $status = Response::HTTP_UNPROCESSABLE_ENTITY;
+        $errors = [];
+
+        foreach ($event->getObjects() as $dto) {
+            foreach ($dto->getConstraintViolationList() as $violation) {
+                $errors[$violation->getPropertyPath()][] = $violation->getMessage();
+
+                if (($cause = $violation->getCause()) instanceof NotFound) {
+                    $status = $cause->statusCode;
+                }
+            }
+        }
+
+        $event->setResponse(new JsonResponse(['errors' => $errors], $status));
+    }
+}
+```
+
 ## Dotted paths
 
 `#[Path(...)]` with dots walks the request array segment by segment, so a single

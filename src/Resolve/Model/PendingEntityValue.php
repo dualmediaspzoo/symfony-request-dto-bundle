@@ -17,7 +17,8 @@ readonly class PendingEntityValue
         public string $name,
         public array $fields,
         public \Closure $load,
-        public string $validationPath
+        public string $validationPath,
+        public PendingNotFound|null $notFound = null
     ) {
     }
 }
