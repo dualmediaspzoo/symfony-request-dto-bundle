@@ -171,7 +171,7 @@ class ActionSubscriber implements EventSubscriberInterface
                     ? ActionConditionUtils::resolve($action->when)
                     : $action->when;
 
-                if ($check($value)) {
+                if ($check($value, $dto->getRaw($propertyName))) {
                     $this->triggered[] = [$rootDto->getHighestParentDto(), $normalizedPath, $value, $action];
 
                     break; // first matching action wins for this property

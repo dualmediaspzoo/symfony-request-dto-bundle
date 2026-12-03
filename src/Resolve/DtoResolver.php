@@ -146,6 +146,11 @@ class DtoResolver implements DtoResolverInterface
                 }
 
                 if (!$entryViolated) {
+                    $entry->dto->setRaw($entry->name, array_filter(
+                        $criteria,
+                        static fn (int|string $target): bool => $entry->dto->visitedVirtualProperty($entry->name, (string)$target),
+                        ARRAY_FILTER_USE_KEY
+                    ));
                     $finalValues[$i] = ($entry->load)($criteria);
                 } else {
                     $violated[$entry->validationPath] = true;

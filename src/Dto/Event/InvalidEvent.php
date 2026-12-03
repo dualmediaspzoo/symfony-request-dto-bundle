@@ -30,6 +30,24 @@ class InvalidEvent extends Event
         return $this->objects;
     }
 
+    /**
+     * First custom status code carried by a violation (see `WhenVisited::$statusCode`), if any.
+     */
+    public function getStatusCode(): int|null
+    {
+        foreach ($this->objects as $object) {
+            foreach ($object->getConstraintViolationList() as $violation) {
+                $cause = $violation->getCause();
+
+                if (is_array($cause) && is_int($cause['statusCode'] ?? null)) {
+                    return $cause['statusCode'];
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function getRequest(): Request
     {
         return $this->request;

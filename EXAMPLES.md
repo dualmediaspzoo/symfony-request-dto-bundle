@@ -213,6 +213,91 @@ class AssertedEntityDto extends AbstractDto
 }
 ```
 
+### Telling `null` apart from "not found"
+
+Sending `managerId: null` (unassign) and sending an id that matches no row both leave the property `null`.
+The coerced values of the sent fields are kept before the entity is loaded, so the two can be told apart.
+
+```php
+use DualMedia\DtoRequestBundle\Dto\AbstractDto;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Field;
+use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy;
+use DualMedia\DtoRequestBundle\Validator\WhenVisited;
+use Symfony\Component\Validator\Constraints as Assert;
+
+// input                     | $manager | getRaw('manager')  | result
+// --------------------------|----------|--------------------|----------------------------------
+// (no managerId)            | null     | []                 | valid, leave as is
+// ['managerId' => null]     | null     | ['id' => null]     | valid, unassign
+// ['managerId' => '42']     | User     | ['id' => '42']     | valid, assign
+// ['managerId' => '999']    | null     | ['id' => '999']    | violation at "managerId", status 404
+
+class AssignManagerDto extends AbstractDto
+{
+    #[FindOneBy]
+    #[Field('id', 'managerId')]
+    // runs NotNull only when `id` was sent with a non-null value
+    #[WhenVisited(new Assert\NotNull(), virtual: 'id', statusCode: 404)]
+    public User|null $manager = null;
+}
+
+// in the controller
+if ($dto->visited('manager')) {
+    $team->setManager($dto->manager); // null here means "unassign", never "not found"
+}
+```
+
+`statusCode` is optional. When set, each violation gets `['statusCode' => 404]` as its cause, and
+`InvalidEvent::getStatusCode()` returns the first one, so a listener can pick the response code:
+
+```php
+use DualMedia\DtoRequestBundle\Dto\Event\InvalidEvent;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\JsonResponse;
+
+#[AsEventListener]
+final class InvalidDtoListener
+{
+    public function __invoke(InvalidEvent $event): void
+    {
+        $event->setResponse(new JsonResponse(
+            ['errors' => /* serialize violations */ []],
+            $event->getStatusCode() ?? 422
+        ));
+    }
+}
+```
+
+`WhenVisited` without `virtual:` keeps its old meaning: validate only when the property's own input was sent.
+
+To answer with an action instead of a violation, pass a closure as `when`. It gets the property value and, as a
+second argument, the same values as `getRaw()`. This one fires when an id was sent but nothing was loaded; sending
+`null` does not trigger it:
+
+```php
+use DualMedia\DtoRequestBundle\Dto\AbstractDto;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Action;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Field;
+use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy;
+
+class AssignManagerActionDto extends AbstractDto
+{
+    #[FindOneBy]
+    #[Field('id', 'managerId')]
+    #[Action(
+        when: static function (mixed $value, array $raw): bool {
+            return null === $value && null !== ($raw['id'] ?? null);
+        },
+        statusCode: 404,
+        description: 'Manager not found'
+    )]
+    public User|null $manager = null;
+}
+```
+
+Actions only run on valid DTOs, so don't combine this with the `WhenVisited` check on the same property: the
+violation would win and the action would never fire. Closures taking only `$value` keep working.
+
 ## Dotted paths
 
 `#[Path(...)]` with dots walks the request array segment by segment, so a single

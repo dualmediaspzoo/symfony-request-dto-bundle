@@ -29,6 +29,11 @@ Added new attributes to support the new composition based syntax.
   enum case (`StartOfDay`, `Midday`, `EndOfDay`) or any valid `H:i:s` string; invalid
   strings are rejected at metadata warm-up. Non-breaking: opt-in per property.
 
+* Added `AbstractDto::getRaw()` (coerced find values that were sent, kept before the entity loads),
+  `virtual` and `statusCode` options on `#[WhenVisited]` and `InvalidEvent::getStatusCode()`.
+  Action `when` closures now also receive `$raw` (same as `getRaw()`) as a second argument.
+  Non-breaking: opt-in.
+
 ## 2.x -> 3.0
 
 * Variables being coerced no longer validate constraints from type properties, unless
