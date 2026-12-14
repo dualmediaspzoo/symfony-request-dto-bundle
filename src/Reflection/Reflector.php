@@ -12,6 +12,7 @@ use DualMedia\DtoRequestBundle\Dto\Model\Dynamic;
 use DualMedia\DtoRequestBundle\Dto\Model\Literal;
 use DualMedia\DtoRequestBundle\Metadata\Model\Dto;
 use DualMedia\DtoRequestBundle\Metadata\Model\MainDto;
+use DualMedia\DtoRequestBundle\Metadata\Model\Property;
 use DualMedia\DtoRequestBundle\Metadata\Model\ValidateWithGroups;
 use DualMedia\DtoRequestBundle\Metadata\Model\WithObjectProvider;
 use DualMedia\DtoRequestBundle\MetadataUtils;
@@ -19,6 +20,7 @@ use DualMedia\DtoRequestBundle\Provider\Interface\GroupProviderInterface;
 use DualMedia\DtoRequestBundle\Provider\Interface\ProviderInterface;
 use DualMedia\DtoRequestBundle\Reflection\Factory\PropertyFactory;
 use DualMedia\DtoRequestBundle\Type\TypeInfoUtils;
+use DualMedia\DtoRequestBundle\Validator\WhenVisited;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 use Symfony\Component\Validator\Constraint;
@@ -66,6 +68,21 @@ class Reflector
 
             $description = ReflectionUtils::extractShortDescription($property->getDocComment());
 
+            $virtual = $this->virtualReflector->reflect($attributes);
+
+            foreach ($constraints as $constraint) {
+                if ($constraint instanceof WhenVisited
+                    && null !== $constraint->virtual
+                    && !($virtual[$constraint->virtual] ?? null) instanceof Property) {
+                    throw new \LogicException(sprintf(
+                        '#[WhenVisited] on %s::$%s: "%s" is not an input #[Field] target of this property.',
+                        $class,
+                        $name,
+                        $constraint->virtual
+                    ));
+                }
+            }
+
             if (null !== $className && is_subclass_of($className, AbstractDto::class)) {
                 $results[$name] = new Dto(
                     name: $name,
@@ -87,7 +104,7 @@ class Reflector
                 $bag,
                 $path,
                 $constraints,
-                $this->virtualReflector->reflect($attributes),
+                $virtual,
                 $propertyMeta,
                 $this->resolveObjectProviderServiceId($class, $name, $propertyMeta),
                 $description

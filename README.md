@@ -17,6 +17,9 @@ Bundle will automatically hook into [Doctrine ORM Bundle](https://github.com/doc
 - Nelmio API Doc integration — parameters, request bodies, enum cases, formats, and PHPDoc descriptions are described automatically
 - Configurable request bags (query, body, headers, cookies, attributes, files) via `#[Bag]`
 - Configurable custom `#[Action]`s for fields, entities and more. Set custom responses via an easy to handle event.
+- Tell an explicit `null` apart from "not found" on entity fields: `$dto->getAllRaw()` / `getRawVirtual()` keep the
+  sent find values, `#[Action]` closures receive the DTO to read them, and `#[WhenVisited(..., virtual: 'id')]`
+  validates only when a find field was sent
 - Event hooks for resolved / invalid / action scenarios — return custom responses from listeners
 - Symfony profiler panel with per-request DTO resolution timings
 - Cached metadata via opcache-backed PHP files — near-zero reflection cost after warm-up
@@ -73,7 +76,8 @@ class ProfileDto extends AbstractDto
 
 ## More examples
 
-See [EXAMPLES.md](EXAMPLES.md) for enums, dates, nested DTOs, entity loading, and root-level payloads.
+See [EXAMPLES.md](EXAMPLES.md) for enums, dates, nested DTOs, entity loading (including
+[`null` vs not found](EXAMPLES.md#telling-null-apart-from-not-found)), and root-level payloads.
 
 ## Upgrades
 

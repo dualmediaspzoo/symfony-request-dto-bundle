@@ -1,5 +1,20 @@
 # Breaking changes
 
+## 4.1 -> 4.2
+
+* **Behaviour change:** a `#[FindOneBy]` property with at least one sent find value, whose criteria are all
+  `null`, no longer queries the database through the default loader (they used to become `IS NULL` criteria
+  and could load an unrelated row); the property stays `null`. Unchanged: a `null` next to a non-null
+  criterion, `#[FindBy]`, and `#[WithObjectProvider]` loaders.
+
+* Added `AbstractDto::getAllRaw()` / `getRawVirtual()` (coerced find values that were sent, kept before the
+  entity loads; `Literal` / `Dynamic` values are left out) and a `virtual` option on `#[WhenVisited]`
+  (validate only when that find field was sent).
+
+* **Behaviour change:** an `#[Action]` `when` closure is now always called with a second argument,
+  the DTO holding the property (e.g. to read `$dto->getAllRaw('prop')`). Built-ins (`is_null(...)`) and closures
+  with a typed optional second parameter now fail; wrap them: `static fn (mixed $v): bool => is_null($v)`.
+
 ## 3.x -> 4.0
 
 Complete bundle rewrite.

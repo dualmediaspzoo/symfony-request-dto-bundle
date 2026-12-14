@@ -80,7 +80,8 @@ class EntityPropertyHandler implements FieldHandlerInterface
         // input bag (e.g. routing them to attributes); inherit it when the
         // virtual itself didn't declare one.
         $virtualDefaultBag = $meta->bag ?? $defaultBag;
-        $anyInputVisited = false;
+        /** @var array<string, true> $sent */
+        $sent = [];
         $hasInputBoundVirtuals = false;
         $missingInputBoundCount = 0;
 
@@ -109,7 +110,7 @@ class EntityPropertyHandler implements FieldHandlerInterface
                 $raw = $resolved->raw;
                 $coercion = $resolved->coercion;
                 $dto->visit($name, $target);
-                $anyInputVisited = true;
+                $sent[$target] = true;
             } else {
                 ++$missingInputBoundCount;
                 $raw = TypeInfoUtils::isCollection($virtualMeta->type) ? [] : null;
@@ -176,9 +177,22 @@ class EntityPropertyHandler implements FieldHandlerInterface
         // NotNull on the property) reports the missing entity.
         // DTOs whose criteria come entirely from Literal/Dynamic virtuals
         // (no input-bound fields at all) load unconditionally.
+        $many = $find->many;
+
         if ($hasInputBoundVirtuals && $missingInputBoundCount > 0) {
-            $many = $find->many;
             $loader = static fn (): array|null => $many ? [] : null;
+        } elseif ([] !== $sent) {
+            $inner = $loader;
+            $skipNull = !$many && null === $meta->objectProviderServiceId;
+            $loader = static function (array $criteria) use ($inner, $dto, $name, $sent, $skipNull): mixed {
+                foreach (array_intersect_key($criteria, $sent) as $target => $value) {
+                    $dto->setRaw($name, $target, $value);
+                }
+
+                // Nothing but nulls as criteria for a single entity means "no entity": the default loader
+                // would turn them into `IS NULL` and return an arbitrary row. Custom providers decide themselves.
+                return $skipNull && array_all($criteria, static fn (mixed $v): bool => null === $v) ? null : $inner($criteria);
+            };
         }
 
         $pending[] = new PendingEntityValue(
@@ -189,6 +203,6 @@ class EntityPropertyHandler implements FieldHandlerInterface
             Util::buildValidationPath([...$prefix, ...$meta->getRealPathSegments()])
         );
 
-        return $anyInputVisited;
+        return [] !== $sent;
     }
 }

@@ -17,12 +17,15 @@ class ProductProvider implements ProviderInterface
      */
     public array $store = [];
 
+    public int $calls = 0;
+
     /**
      * @param array<string, mixed> $criteria
      */
     public function findByCode(
         array $criteria
     ): Product|null {
+        ++$this->calls;
         $code = $criteria['code'] ?? null;
 
         if (!is_string($code)) {

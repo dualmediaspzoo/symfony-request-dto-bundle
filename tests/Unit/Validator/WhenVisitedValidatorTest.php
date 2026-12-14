@@ -11,8 +11,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
+use Symfony\Component\Validator\Validator\ContextualValidatorInterface;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[CoversClass(WhenVisitedValidator::class)]
 #[Group('unit')]
@@ -103,5 +106,46 @@ class WhenVisitedValidatorTest extends TestCase
 
         $this->validator->initialize($context);
         $this->validator->validate('', $constraint);
+    }
+
+    public function testSkipsVirtualWhenNotSent(): void
+    {
+        $dto = new class extends AbstractDto {
+            public object|null $entity = null;
+        };
+
+        $context = $this->createMock(ExecutionContextInterface::class);
+        $context->method('getObject')->willReturn($dto);
+        $context->method('getPropertyName')->willReturn('entity');
+        $context->expects(static::never())->method('getValidator');
+
+        $this->validator->initialize($context);
+        $this->validator->validate(null, new WhenVisited(new NotNull(), virtual: 'id'));
+    }
+
+    public function testDelegatesVirtualWhenSent(): void
+    {
+        $dto = new class extends AbstractDto {
+            public object|null $entity = null;
+        };
+        $dto->visit('entity', 'id');
+
+        $innerConstraint = new NotNull();
+
+        $innerValidator = $this->createMock(ContextualValidatorInterface::class);
+        $innerValidator->expects(static::once())
+            ->method('validate')
+            ->with(null, $innerConstraint);
+
+        $symfonyValidator = $this->createMock(ValidatorInterface::class);
+        $symfonyValidator->method('inContext')->willReturn($innerValidator);
+
+        $context = $this->createMock(ExecutionContextInterface::class);
+        $context->method('getObject')->willReturn($dto);
+        $context->method('getPropertyName')->willReturn('entity');
+        $context->method('getValidator')->willReturn($symfonyValidator);
+
+        $this->validator->initialize($context);
+        $this->validator->validate(null, new WhenVisited($innerConstraint, virtual: 'id'));
     }
 }

@@ -65,7 +65,7 @@ class MetadataUtils
      *
      * @param list<object> $meta
      *
-     * @return array<string, string>
+     * @return array<string, 'ASC'|'DESC'>
      */
     public static function orderBy(
         array $meta

@@ -213,6 +213,106 @@ class AssertedEntityDto extends AbstractDto
 }
 ```
 
+### Telling `null` apart from "not found"
+
+Sending `managerId: null` (unassign) and sending an id that matches no row both leave the property `null`.
+The coerced values of the sent fields are kept before the entity is loaded, so the two can be told apart.
+
+```php
+use DualMedia\DtoRequestBundle\Dto\AbstractDto;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Field;
+use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
+
+// input                     | $manager | getAllRaw('manager') | result
+// --------------------------|----------|----------------------|---------------------------
+// (no managerId)            | null     | []                   | valid, leave as is
+// ['managerId' => null]     | null     | ['id' => null]       | valid, unassign (no query)
+// ['managerId' => '42']     | User     | ['id' => '42']       | valid, assign
+// ['managerId' => '999']    | null     | ['id' => '999']      | violation at "managerId"
+
+class AssignManagerDto extends AbstractDto
+{
+    #[FindOneBy]
+    #[Field('id', 'managerId')]
+    #[Assert\Callback(callback: static function (mixed $value, ExecutionContextInterface $context): void {
+        $dto = $context->getObject();
+        assert($dto instanceof AbstractDto);
+
+        $raw = $dto->getAllRaw('manager');
+
+        // a non-null value was sent, so the lookup ran, and it found nothing
+        if (null === $value && array_any($raw, static fn (mixed $v): bool => null !== $v)) {
+            $context->buildViolation('Manager not found.')
+                ->addViolation();
+        }
+    })]
+    public User|null $manager = null;
+}
+
+// in the controller
+if ([] !== $dto->getAllRaw('manager')) {
+    $team->setManager($dto->manager); // null here means "unassign", never "not found"
+}
+```
+
+For `#[FindOneBy]` with the default loader, no query runs when every criterion is `null` (they would all mean
+`IS NULL` and load some unrelated row); the property stays `null`. A `null` next to a non-null value, sent or fixed
+(`Literal` / `Dynamic`), is still a criterion, `#[FindBy]` still filters by `IS NULL`, and a `#[WithObjectProvider]`
+loader is always called.
+
+`getAllRaw()` is keyed by `#[Field]` target (`id`, not `managerId`); `getRawVirtual('manager', 'id')` returns one
+value (`null` when not kept). It holds only fields sent in the request: `Literal` / `Dynamic` values are left out,
+so a fixed non-null criterion next to a sent `null` does not look like "not found". `getAllRaw()` is empty when one
+of the property's find inputs was missing or failed validation; no lookup runs then, which is why the checks above
+use it instead of `visited()`. A request that leaves an input out is otherwise valid, with an empty property. To
+forbid that, put `Assert\NotNull` on each `#[Field]` that must always be sent; it rejects an explicit `null` for
+that field too, so leave it off a field that carries the "unassign" `null`.
+
+`#[WhenVisited]` also accepts `virtual:` to run constraints only when that find field was present in the request,
+whatever its value. `virtual` must name a `#[Field]` target (`id`, not `managerId`); anything else fails at metadata
+warm-up (not checked when the `WhenVisited` is nested inside another constraint). Here an explicit `null` is
+rejected too, so the entity is required once `managerId` is sent:
+
+```php
+#[FindOneBy]
+#[Field('id', 'managerId')]
+#[WhenVisited(new Assert\NotNull(), virtual: 'id')]
+public User|null $manager = null;
+```
+
+Its violations are reported like any other on the property: at the first input field, or at the `#[WithErrorPath]`
+path, not at the field named by `virtual`.
+
+To answer with an action instead of a violation, pass a closure as `when`. It gets the property value and, as a second
+argument, the DTO holding the property (a nested DTO for nested properties). This one fires when an id was sent but
+nothing was loaded; sending `null` does not trigger it:
+
+```php
+use DualMedia\DtoRequestBundle\Dto\AbstractDto;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Action;
+use DualMedia\DtoRequestBundle\Dto\Attribute\Field;
+use DualMedia\DtoRequestBundle\Dto\Attribute\FindOneBy;
+
+class AssignManagerActionDto extends AbstractDto
+{
+    #[FindOneBy]
+    #[Field('id', 'managerId')]
+    #[Action(
+        when: static function (mixed $value, AbstractDto $dto): bool {
+            return null === $value && array_any($dto->getAllRaw('manager'), static fn (mixed $v): bool => null !== $v);
+        },
+        statusCode: 404,
+        description: 'Manager not found'
+    )]
+    public User|null $manager = null;
+}
+```
+
+Actions only run on valid DTOs, so don't combine this with the callback above on the same property: the
+violation would win and the action would never fire.
+
 ## Dotted paths
 
 `#[Path(...)]` with dots walks the request array segment by segment, so a single

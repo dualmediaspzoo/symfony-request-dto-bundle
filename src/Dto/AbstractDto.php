@@ -24,6 +24,13 @@ class AbstractDto implements DtoInterface
     private array $_visitedVirtual = [];
 
     /**
+     * Coerced find criteria (pre-load) of sent virtual fields, keyed by property then target field.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private array $_raw = [];
+
+    /**
      * @var list<string>
      */
     private array $_preValidated = [];
@@ -77,6 +84,41 @@ class AbstractDto implements DtoInterface
         }
 
         $this->_visitedVirtual[$property][] = $virtual;
+    }
+
+    /**
+     * Coerced value of one sent find field (by `#[Field]` target) before the entity was loaded, `null` if not kept.
+     */
+    public function getRawVirtual(
+        string $property,
+        string $virtual
+    ): mixed {
+        return $this->_raw[$property][$virtual] ?? null;
+    }
+
+    /**
+     * Coerced values of the virtual fields sent for a find property, before the entity was loaded.
+     *
+     * Lets `null` sent on purpose be told apart from a value that loaded nothing.
+     * Empty when a find input was missing or failed validation.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAllRaw(
+        string $property
+    ): array {
+        return $this->_raw[$property] ?? [];
+    }
+
+    /**
+     * @internal
+     */
+    public function setRaw(
+        string $property,
+        string $virtual,
+        mixed $value
+    ): void {
+        $this->_raw[$property][$virtual] = $value;
     }
 
     /**

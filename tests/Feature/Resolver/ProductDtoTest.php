@@ -25,6 +25,7 @@ class ProductDtoTest extends KernelTestCase
         $this->resolver = static::getService(DtoResolver::class);
         $this->provider = static::getService(ProductProvider::class);
         $this->provider->store = [];
+        $this->provider->calls = 0;
     }
 
     public function testCustomProviderReturnsEntity(): void
@@ -49,6 +50,17 @@ class ProductDtoTest extends KernelTestCase
         );
 
         static::assertTrue($dto->isValid());
+        static::assertNull($dto->product);
+    }
+
+    public function testCustomProviderIsStillCalledForNull(): void
+    {
+        $dto = $this->resolver->resolve(
+            ProductDto::class,
+            new Request(request: ['productCode' => null])
+        );
+
+        static::assertSame(1, $this->provider->calls);
         static::assertNull($dto->product);
     }
 }

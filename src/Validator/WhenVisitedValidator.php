@@ -28,7 +28,15 @@ class WhenVisitedValidator extends ConstraintValidator
             throw new UnexpectedTypeException($object, AbstractDto::class);
         }
 
-        if (null === ($propertyName = $context->getPropertyName()) || !$object->visited($propertyName)) {
+        if (null === ($propertyName = $context->getPropertyName())) {
+            return;
+        }
+
+        $visited = null === $constraint->virtual
+            ? $object->visited($propertyName)
+            : $object->visitedVirtualProperty($propertyName, $constraint->virtual);
+
+        if (!$visited) {
             return;
         }
 
