@@ -8,7 +8,8 @@
   criterion, `#[FindBy]`, and `#[WithObjectProvider]` loaders.
 
 * Added `AbstractDto::getAllRaw()` / `getRawVirtual()` (coerced find values that were sent, kept before the
-  entity loads) and a `virtual` option on `#[WhenVisited]` (validate only when that find field was sent).
+  entity loads; `Literal` / `Dynamic` values are left out) and a `virtual` option on `#[WhenVisited]`
+  (validate only when that find field was sent).
 
 * **Behaviour change:** an `#[Action]` `when` closure is now always called with a second argument,
   the DTO holding the property (e.g. to read `$dto->getAllRaw('prop')`). Built-ins (`is_null(...)`) and closures

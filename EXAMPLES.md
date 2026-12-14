@@ -263,10 +263,12 @@ For `#[FindOneBy]` with the default loader, no query runs when every criterion i
 loader is always called.
 
 `getAllRaw()` is keyed by `#[Field]` target (`id`, not `managerId`); `getRawVirtual('manager', 'id')` returns one
-value (`null` when not kept). `getAllRaw()` is empty when one of the property's find inputs was missing or failed
-validation; no lookup runs then, which is why the checks above use it instead of `visited()`. A request that leaves an input out is otherwise
-valid, with an empty property. To forbid that, put `Assert\NotNull` on each `#[Field]` that must always be sent;
-it rejects an explicit `null` for that field too, so leave it off a field that carries the "unassign" `null`.
+value (`null` when not kept). It holds only fields sent in the request: `Literal` / `Dynamic` values are left out,
+so a fixed non-null criterion next to a sent `null` does not look like "not found". `getAllRaw()` is empty when one
+of the property's find inputs was missing or failed validation; no lookup runs then, which is why the checks above
+use it instead of `visited()`. A request that leaves an input out is otherwise valid, with an empty property. To
+forbid that, put `Assert\NotNull` on each `#[Field]` that must always be sent; it rejects an explicit `null` for
+that field too, so leave it off a field that carries the "unassign" `null`.
 
 `#[WhenVisited]` also accepts `virtual:` to run constraints only when that find field was present in the request,
 whatever its value. `virtual` must name a `#[Field]` target (`id`, not `managerId`); anything else fails at metadata
