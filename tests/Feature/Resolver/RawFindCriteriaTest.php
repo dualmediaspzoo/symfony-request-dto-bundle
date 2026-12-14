@@ -137,6 +137,7 @@ class RawFindCriteriaTest extends KernelTestCase
         $dto = $this->resolver->resolve(LiteralAndInputFindDto::class, new Request(request: ['inputName' => null]));
 
         static::assertSame($entity->getId(), $dto->entity?->getId());
+        static::assertSame(['name' => null], $dto->getAllRaw('entity')); // the literal id was not sent
     }
 
     public function testFindByKeepsNullAsFilter(): void
