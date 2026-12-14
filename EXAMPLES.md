@@ -284,7 +284,7 @@ Its violations are reported like any other on the property: at the first input f
 path, not at the field named by `virtual`.
 
 To answer with an action instead of a violation, pass a closure as `when`. It gets the property value and, as a second
-argument, `getAllRaw()` of the property (`[]` for non-find properties). This one fires when an id was sent but
+argument, the DTO holding the property (a nested DTO for nested properties). This one fires when an id was sent but
 nothing was loaded; sending `null` does not trigger it:
 
 ```php
@@ -298,8 +298,8 @@ class AssignManagerActionDto extends AbstractDto
     #[FindOneBy]
     #[Field('id', 'managerId')]
     #[Action(
-        when: static function (mixed $value, array $raw): bool {
-            return null === $value && array_any($raw, static fn (mixed $v): bool => null !== $v);
+        when: static function (mixed $value, AbstractDto $dto): bool {
+            return null === $value && array_any($dto->getAllRaw('manager'), static fn (mixed $v): bool => null !== $v);
         },
         statusCode: 404,
         description: 'Manager not found'
@@ -310,9 +310,6 @@ class AssignManagerActionDto extends AbstractDto
 
 Actions only run on valid DTOs, so don't combine this with the callback above on the same property: the
 violation would win and the action would never fire.
-
-The raw values are passed only to a callable with a required second parameter. Any other callable, including
-built-ins such as `is_null(...)` and ones whose second parameter has a default, gets only the value.
 
 ## Dotted paths
 

@@ -11,8 +11,8 @@
   entity loads) and a `virtual` option on `#[WhenVisited]` (validate only when that find field was sent).
 
 * **Behaviour change:** an `#[Action]` `when` closure is now always called with a second argument,
-  `getAllRaw()` of the property (`[]` for non-find properties). Built-ins (`is_null(...)`) and closures with a
-  typed optional second parameter now fail; wrap them: `static fn (mixed $v): bool => is_null($v)`.
+  the DTO holding the property (e.g. to read `$dto->getAllRaw('prop')`). Built-ins (`is_null(...)`) and closures
+  with a typed optional second parameter now fail; wrap them: `static fn (mixed $v): bool => is_null($v)`.
 
 ## 3.x -> 4.0
 

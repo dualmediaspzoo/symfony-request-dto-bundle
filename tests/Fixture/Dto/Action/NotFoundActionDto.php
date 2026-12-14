@@ -15,8 +15,8 @@ class NotFoundActionDto extends AbstractDto
     #[FindOneBy]
     #[Field('id', 'inputId')]
     #[Action(
-        when: static function (mixed $value, array $raw): bool {
-            return null === $value && array_any($raw, static fn (mixed $v): bool => null !== $v);
+        when: static function (mixed $value, AbstractDto $dto): bool {
+            return null === $value && array_any($dto->getAllRaw('entity'), static fn (mixed $v): bool => null !== $v);
         },
         statusCode: 404
     )]
