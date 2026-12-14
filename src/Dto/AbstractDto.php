@@ -112,14 +112,13 @@ class AbstractDto implements DtoInterface
 
     /**
      * @internal
-     *
-     * @param array<string, mixed> $raw
      */
-    public function setAllRaw(
+    public function setRaw(
         string $property,
-        array $raw
+        string $virtual,
+        mixed $value
     ): void {
-        $this->_raw[$property] = $raw;
+        $this->_raw[$property][$virtual] = $value;
     }
 
     /**

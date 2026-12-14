@@ -185,7 +185,9 @@ class EntityPropertyHandler implements FieldHandlerInterface
             $inner = $loader;
             $skipNull = !$many && null === $meta->objectProviderServiceId;
             $loader = static function (array $criteria) use ($inner, $dto, $name, $sent, $skipNull): mixed {
-                $dto->setAllRaw($name, array_intersect_key($criteria, $sent));
+                foreach (array_intersect_key($criteria, $sent) as $target => $value) {
+                    $dto->setRaw($name, $target, $value);
+                }
 
                 // Nothing but nulls as criteria for a single entity means "no entity": the default loader
                 // would turn them into `IS NULL` and return an arbitrary row. Custom providers decide themselves.
